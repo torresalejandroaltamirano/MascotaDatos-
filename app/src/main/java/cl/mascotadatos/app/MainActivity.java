@@ -236,6 +236,17 @@ public class MainActivity extends AppCompatActivity {
         public void cancelPetReminder(int id) {
             PetReminderReceiver.cancel(getApplicationContext(), id);
         }
+
+        @JavascriptInterface
+        public void sharePetCard(String text) {
+            String safeText = text == null ? "" : text;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, safeText);
+                startActivity(Intent.createChooser(send, "Compartir ficha de mascota"));
+            });
+        }
     }
 
     private boolean openExternal(Uri uri) {
