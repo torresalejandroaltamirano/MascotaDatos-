@@ -16,6 +16,11 @@ import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -26,6 +31,7 @@ import android.webkit.WebViewClient;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends AppCompatActivity {
@@ -102,6 +108,7 @@ public class MainActivity extends AppCompatActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         setContentView(R.layout.activity_main);
         webView = findViewById(R.id.webview);
+        webView.addJavascriptInterface(new PetHealthBridge(), "MascotaDatosNative");
         configureAds();
 
         WebSettings s = webView.getSettings();
@@ -123,8 +130,16 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 if (destroyed || !url.startsWith("https://appassets.androidplatform.net/assets/")) return;
                 android.content.SharedPreferences prefs = getSharedPreferences("asset_updates", MODE_PRIVATE);
-                if (refreshingAssets) { prefs.edit().putInt("version", BuildConfig.VERSION_CODE).apply(); return; }
-                if (prefs.getInt("version", 0) >= BuildConfig.VERSION_CODE) return;
+                if (refreshingAssets) {
+                    prefs.edit().putInt("version", BuildConfig.VERSION_CODE).apply();
+                    refreshingAssets = false;
+                    injectPetHealthModule(view);
+                    return;
+                }
+                if (prefs.getInt("version", 0) >= BuildConfig.VERSION_CODE) {
+                    injectPetHealthModule(view);
+                    return;
+                }
                 refreshingAssets = true;
                 // Retirar solo caché de la interfaz antigua: conservar localStorage, sesión y favoritos.
                 view.evaluateJavascript("(async function(){try{" +
@@ -176,6 +191,51 @@ public class MainActivity extends AppCompatActivity {
                     });
             }
         });
+    }
+
+    private void injectPetHealthModule(WebView view) {
+        view.evaluateJavascript(
+            "(function(){if(document.getElementById('mdpHealthScript'))return;" +
+            "var s=document.createElement('script');s.id='mdpHealthScript';" +
+            "s.src='/assets/pet-health.js';document.body.appendChild(s);})()",
+            null);
+    }
+
+    private final class PetHealthBridge {
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(
+                        new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 44);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean notificationsEnabled() {
+            if (!NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled()) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager manager = getSystemService(NotificationManager.class);
+                if (manager != null) {
+                    NotificationChannel channel = manager.getNotificationChannel("pet_health_reminders");
+                    if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+                }
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void schedulePetReminder(int id, long atMillis, String title, String body) {
+            PetReminderReceiver.schedule(getApplicationContext(), id, atMillis, title, body);
+        }
+
+        @JavascriptInterface
+        public void cancelPetReminder(int id) {
+            PetReminderReceiver.cancel(getApplicationContext(), id);
+        }
     }
 
     private boolean openExternal(Uri uri) {
