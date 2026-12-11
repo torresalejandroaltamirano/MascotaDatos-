@@ -136,7 +136,7 @@ public final class PetReminderReceiver extends BroadcastReceiver {
         PendingIntent tap = PendingIntent.getActivity(context, id, open, flags);
 
         NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title.isEmpty() ? "Recordatorio de salud" : title)
                 .setContentText(body.isEmpty() ? "Revisa el registro de tu mascota." : body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
