@@ -59,7 +59,7 @@
   }
   async function share(p){
     const text=['FICHA DE MASCOTA','Nombre: '+p.name,'Especie: '+p.species,p.breed&&'Raza: '+p.breed,p.sex&&'Sexo: '+p.sex,p.birthDate&&'Nacimiento: '+dateLabel(p.birthDate),p.color&&'Color/señas: '+p.color,p.microchip&&'Microchip: '+p.microchip,p.ownerName&&'Responsable: '+p.ownerName,p.phone&&'Contacto: '+p.phone,'','Compartido desde MascotaDatos.'].filter(Boolean).join('\n');
-    try{if(navigator.share)await navigator.share({title:'Ficha de '+p.name,text});else if(navigator.clipboard){await navigator.clipboard.writeText(text);toast('Ficha copiada para compartir.');}else toast('No se pudo abrir compartir.');}catch(e){if(e.name!=='AbortError')toast('No se pudo compartir la ficha.');}
+    try{if(bridge()&&bridge().sharePetCard){bridge().sharePetCard(text);return;}if(navigator.share)await navigator.share({title:'Ficha de '+p.name,text});else if(navigator.clipboard){await navigator.clipboard.writeText(text);toast('Ficha copiada para compartir.');}else toast('No se pudo abrir compartir.');}catch(e){if(e.name!=='AbortError')toast('No se pudo compartir la ficha.');}
   }
   function onAction(e){
     const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id,p=state.pets.find(x=>String(x.id)===String(id));
