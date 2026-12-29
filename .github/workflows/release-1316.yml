@@ -29,6 +29,21 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Corregir extensión de los iconos JPEG originales
+        shell: bash
+        run: |
+          set -euo pipefail
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            icon="app/src/main/res/mipmap-$density/ic_launcher.png"
+            case "$(file -b --mime-type "$icon")" in
+              image/jpeg)
+                test ! -e "${icon%.png}.jpg"
+                mv "$icon" "${icon%.png}.jpg"
+                ;;
+              image/png) ;;
+              *) echo "Formato inesperado: $icon"; exit 1 ;;
+            esac
+          done
       - name: Compilar y validar producción (sin firmar)
         run: gradle :app:assembleRelease :app:bundleRelease :app:lintRelease --stacktrace
       - name: Verificar identidad y preparar artefactos no distribuibles
